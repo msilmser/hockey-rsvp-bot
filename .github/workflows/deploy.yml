@@ -20,27 +20,22 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Install Podman
-      run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y podman
-
     - name: Log in to GitHub Container Registry
       run: |
-        echo "${{ secrets.GITHUB_TOKEN }}" | podman login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
+        echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
 
     - name: Build and push image
       run: |
         IMAGE_REPO="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
 
         # Build image
-        podman build -t ${IMAGE_REPO}:latest .
+        docker build -t ${IMAGE_REPO}:latest .
 
         # Tag with branch and commit SHA
-        podman tag ${IMAGE_REPO}:latest ${IMAGE_REPO}:${{ github.ref_name }}
-        podman tag ${IMAGE_REPO}:latest ${IMAGE_REPO}:${{ github.ref_name }}-${{ github.sha }}
+        docker tag ${IMAGE_REPO}:latest ${IMAGE_REPO}:${{ github.ref_name }}
+        docker tag ${IMAGE_REPO}:latest ${IMAGE_REPO}:${{ github.ref_name }}-${{ github.sha }}
 
         # Push all tags
-        podman push ${IMAGE_REPO}:latest
-        podman push ${IMAGE_REPO}:${{ github.ref_name }}
-        podman push ${IMAGE_REPO}:${{ github.ref_name }}-${{ github.sha }}
+        docker push ${IMAGE_REPO}:latest
+        docker push ${IMAGE_REPO}:${{ github.ref_name }}
+        docker push ${IMAGE_REPO}:${{ github.ref_name }}-${{ github.sha }}

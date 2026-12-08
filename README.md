@@ -50,7 +50,7 @@ A Discord bot that automatically tracks RSVPs for hockey games by parsing an iCa
 
 ### 4. Install and Configure
 
-1. Clone or download this repository to your Fedora server
+1. Clone or download this repository
 
 2. Install Python dependencies:
    ```bash
@@ -106,106 +106,16 @@ The bot automatically checks once per day for games happening in exactly 7 days 
 5. You'll receive a reminder 24 hours before the game
 6. If the game time changes, you'll be notified automatically
 
-## Running as a Service (Fedora)
+## Running Locally
 
-### Option 1: Native Python Service
-
-To keep the bot running in the background:
-
-1. Create a systemd service file:
-   ```bash
-   sudo nano /etc/systemd/system/hockey-rsvp-bot.service
-   ```
-
-2. Add the following content (adjust paths as needed):
-   ```ini
-   [Unit]
-   Description=Hockey RSVP Discord Bot
-   After=network.target
-
-   [Service]
-   Type=simple
-   User=your_username
-   WorkingDirectory=/path/to/hockey-rsvp-bot
-   ExecStart=/usr/bin/python3 /path/to/hockey-rsvp-bot/bot.py
-   Restart=on-failure
-   RestartSec=10
-
-   [Install]
-   WantedBy=multi-user.target
-   ```
-
-3. Enable and start the service:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable hockey-rsvp-bot
-   sudo systemctl start hockey-rsvp-bot
-   ```
-
-4. Check status:
-   ```bash
-   sudo systemctl status hockey-rsvp-bot
-   ```
-
-### Option 2: Container with Podman
-
-Run the bot in a Podman container for better isolation and dependency management:
-
-1. Create the data directory:
-   ```bash
-   mkdir -p data
-   ```
-
-2. Build the container image:
-   ```bash
-   podman build -t hockey-rsvp-bot .
-   ```
-
-3. Run with podman-compose:
-   ```bash
-   podman-compose up -d
-   ```
-
-   Or run manually:
-   ```bash
-   podman run -d \
-     --name hockey-rsvp-bot \
-     --restart unless-stopped \
-     -v ./data:/app/data:Z \
-     --env-file .env \
-     hockey-rsvp-bot
-   ```
-
-4. Check container status:
-   ```bash
-   podman ps
-   podman logs hockey-rsvp-bot
-   ```
-
-5. Stop the container:
-   ```bash
-   podman-compose down
-   # or
-   podman stop hockey-rsvp-bot
-   ```
-
-#### Container Management Commands
+For development you can run the bot directly with `python bot.py`, or build and run the container image:
 
 ```bash
-# View logs
-podman logs -f hockey-rsvp-bot
-
-# Restart container
-podman restart hockey-rsvp-bot
-
-# Update container (rebuild and restart)
-podman-compose down
-podman build -t hockey-rsvp-bot .
-podman-compose up -d
-
-# Access container shell for debugging
-podman exec -it hockey-rsvp-bot /bin/bash
+docker build -t hockey-rsvp-bot .
+docker run --rm --env-file .env -v "$(pwd)/data:/app/data" hockey-rsvp-bot
 ```
+
+In production the bot runs on k3s (see [Automated Deployment](#automated-deployment)).
 
 ## File Structure
 
@@ -217,7 +127,6 @@ hockey-rsvp-bot/
 ├── requirements.txt    # Python dependencies
 ├── Dockerfile          # Container image definition
 ├── .dockerignore       # Files to exclude from container
-├── podman-compose.yml  # Podman compose configuration
 ├── .env               # Configuration (create from .env.example)
 ├── .env.example       # Configuration template
 ├── data/              # Data directory (for container volume)
@@ -227,27 +136,27 @@ hockey-rsvp-bot/
 
 ## Automated Deployment
 
-This repository includes GitHub Actions for automatic deployment using GitOps with Kubernetes and ArgoCD.
+This repository includes GitHub Actions for automatic deployment using GitOps with k3s and ArgoCD.
 
 ### How It Works
 
 1. **Push to main branch** triggers GitHub Actions
-2. **GitHub Action builds** Docker image using Podman
+2. **GitHub Action builds** the container image
 3. **Image pushed** to GitHub Container Registry (GHCR)
 4. **ArgoCD detects** new image version
-5. **Kubernetes deploys** updated bot automatically
+5. **k3s deploys** the updated bot automatically
 
 ### GitHub Action Workflow
 
 The workflow (`.github/workflows/deploy.yml`) automatically:
-- Builds the Docker image with Podman
+- Builds the container image with Docker
 - Tags with `latest`, branch name, and commit SHA
 - Pushes to `ghcr.io/msilmser/hockey-rsvp-bot`
-- Runs on self-hosted runner with Podman
+- Runs on a GitHub-hosted `ubuntu-latest` runner
 
 ### Kubernetes Deployment
 
-The bot runs in a Kubernetes cluster managed by ArgoCD:
+The bot runs in a k3s cluster managed by ArgoCD:
 - **Namespace**: `hockey-rsvp-bot`
 - **Config**: Stored in Kubernetes Secret
 - **Data**: Persistent volume for SQLite database
